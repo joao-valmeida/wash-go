@@ -43,15 +43,15 @@
 
 ## Fase 4: Testes Automatizados
 
-- [ ] Configurar Vitest/Jest e adicionar script `npm test`
-- [ ] Escrever teste de integração para criar reserva em máquina `DISPONIVEL`
+- [x] Configurar Vitest/Jest e adicionar script `npm test`
+- [x] Escrever teste de integração para criar reserva em máquina `DISPONIVEL`
 - [ ] Escrever teste para pagamento simulado e transição `RESERVADA` → `EM_USO`
-- [ ] Escrever teste para expiração de reserva e retorno de estado para `DISPONIVEL`
-- [ ] Escrever teste para tentativa inválida de `PATCH /machines/:id` definindo `MANUTENCAO` enquanto `EM_USO`
-- [ ] Escrever teste de concorrência para garantir que apenas uma reserva consiga reservar a mesma máquina em paralelo
+- [x] Escrever teste para expiração de reserva e retorno de estado para `DISPONIVEL`
+- [x] Escrever teste para tentativa inválida de `PATCH /machines/:id` definindo `MANUTENCAO` enquanto `EM_USO`
+- [x] Escrever teste de concorrência para garantir que apenas uma reserva consiga reservar a mesma máquina em paralelo
 - [ ] Escrever teste para `POST /orders/:id/pay` com resultado `failed` e status `402`
 - [ ] Escrever teste para endpoint admin `GET /admin/overview` retornando contadores válidos
-- [ ] Validar que a arquitetura segue `src/routes`, `src/controllers`, `src/services`, `src/prisma`
+- [x] Validar que a arquitetura segue `src/routes`, `src/controllers`, `src/services`, `src/prisma`
 
 ---
 
