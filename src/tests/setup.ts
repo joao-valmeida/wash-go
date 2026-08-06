@@ -1,52 +1,21 @@
-import { beforeAll, afterAll, beforeEach } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
+import { beforeAll, afterAll } from 'vitest';
+import { PrismaClient } from '@prisma/client';
+import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 
-const dbPath = path.resolve(process.cwd(), 'prisma/test.db');
-const dbRelativePath = path.relative(process.cwd(), dbPath).split(path.sep).join('/');
-const databaseUrl = `file:${dbRelativePath}`;
+// Ensure DATABASE_URL points to test DB (Prisma will use its default engine settings)
 
-process.env.DATABASE_URL = databaseUrl;
-process.env.NODE_ENV = process.env.NODE_ENV || 'test';
-process.env.VITEST = process.env.VITEST || 'true';
-process.env.PRISMA_CLIENT_ENGINE_TYPE = process.env.PRISMA_CLIENT_ENGINE_TYPE || 'binary';
-process.env.PRISMA_CLI_QUERY_ENGINE_TYPE = process.env.PRISMA_CLI_QUERY_ENGINE_TYPE || 'binary';
+const dbPath = path.resolve(__dirname, '../../prisma/test.db');
+process.env.DATABASE_URL = `file:${dbPath}`;
 
-const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
 
 beforeAll(async () => {
-  const tempFiles = fs.readdirSync(path.resolve(process.cwd(), 'node_modules', '.prisma', 'client'))
-    .filter((name) => name.endsWith('.tmp'))
-    .map((name) => path.resolve(process.cwd(), 'node_modules', '.prisma', 'client', name));
-
-  for (const tempFile of tempFiles) {
-    try {
-      fs.unlinkSync(tempFile);
-    } catch {
-      // Ignore files locked by other processes.
-    }
+  if (fs.existsSync(dbPath)) {
+    fs.unlinkSync(dbPath);
   }
-
-  if (!fs.existsSync(dbPath)) {
-    const prismaCli = process.platform === 'win32'
-      ? path.resolve(process.cwd(), 'node_modules', '.bin', 'prisma.cmd')
-      : path.resolve(process.cwd(), 'node_modules', '.bin', 'prisma');
-    const prismaArgs = ['db', 'push', '--schema=prisma/schema.prisma'];
-
-    if (process.platform === 'win32') {
-      execFileSync('cmd.exe', ['/c', prismaCli, ...prismaArgs], {
-        stdio: 'inherit',
-        env: { ...process.env, DATABASE_URL: databaseUrl },
-      });
-    } else {
-      execFileSync(prismaCli, prismaArgs, {
-        stdio: 'inherit',
-        env: { ...process.env, DATABASE_URL: databaseUrl },
-      });
-    }
-  }
-
+  execSync('npx prisma db push --force-reset', { stdio: 'ignore' });
   await prisma.$connect();
 });
 
@@ -55,9 +24,4 @@ afterAll(async () => {
   if (fs.existsSync(dbPath)) {
     fs.unlinkSync(dbPath);
   }
-});
-
-beforeEach(async () => {
-  await prisma.order.deleteMany();
-  await prisma.machine.deleteMany();
 });

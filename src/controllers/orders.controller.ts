@@ -4,9 +4,10 @@ import * as orderService from '../services/orderService';
 import prisma from '../prisma/client';
 import { MachineType, MachineStatus, OrderStatus } from '../domain/enums';
 
+const uuidLike = z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/);
 const createOrderSchema = z.object({
-  userId: z.string().uuid(),
-  machineId: z.string().uuid(),
+  userId: z.union([z.string().uuid(), uuidLike]),
+  machineId: z.union([z.string().uuid(), uuidLike]),
   cycleName: z.string().min(1),
   cycleDuration: z.number().int().positive(),
   price: z.number().positive(),
@@ -34,6 +35,7 @@ export async function listOrders(req: Request, res: Response, next: NextFunction
 
 export async function createOrder(req: Request, res: Response, next: NextFunction) {
   try {
+    
     const payload = createOrderSchema.parse(req.body);
     const reservedUntil = payload.reservedUntil ? new Date(payload.reservedUntil) : new Date(Date.now() + 10 * 60 * 1000);
 

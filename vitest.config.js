@@ -21,8 +21,6 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       NODE_ENV: 'test',
       VITEST: 'true',
-      PRISMA_CLIENT_ENGINE_TYPE: 'binary',
-      PRISMA_CLI_QUERY_ENGINE_TYPE: 'binary',
     },
     sequence: {
       concurrent: false,
