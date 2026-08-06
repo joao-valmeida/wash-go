@@ -2,6 +2,7 @@ import prisma from '../prisma/client';
 import { ConflictError, NotFoundError } from './errors';
 import { MachineStatus } from '../domain/enums';
 import { notifyMachineTransition } from './notificationService';
+import { emitMachineStatusChanged } from './eventEmitter';
 
 const machineTransitions: Record<MachineStatus, MachineStatus[]> = {
   DISPONIVEL: ['RESERVADA', 'MANUTENCAO'],
@@ -60,6 +61,12 @@ export async function changeMachineStatus(
   });
 
   notifyMachineTransition(machineId, machine.status as MachineStatus, nextStatus);
+  emitMachineStatusChanged({
+    machineId,
+    fromStatus: machine.status as MachineStatus,
+    toStatus: nextStatus,
+    timestamp: new Date().toISOString(),
+  });
 
   return updated;
 }
@@ -98,6 +105,12 @@ export async function reserveMachine(
   }
 
   notifyMachineTransition(machineId, machine.status as MachineStatus, 'RESERVADA');
+  emitMachineStatusChanged({
+    machineId,
+    fromStatus: machine.status as MachineStatus,
+    toStatus: 'RESERVADA',
+    timestamp: new Date().toISOString(),
+  });
 
   return getMachineById(machineId);
 }
@@ -133,6 +146,12 @@ export async function releaseMachineIfExpired(machineId: string) {
     });
 
     notifyMachineTransition(machineId, 'RESERVADA', 'DISPONIVEL');
+    emitMachineStatusChanged({
+      machineId,
+      fromStatus: 'RESERVADA',
+      toStatus: 'DISPONIVEL',
+      timestamp: new Date().toISOString(),
+    });
 
     return updatedMachine;
   }

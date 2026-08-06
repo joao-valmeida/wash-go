@@ -27,10 +27,10 @@
 
 ## Fase 3: Rotas REST e Controllers
 
-- [ ] Criar `routes/auth.routes.ts` e `controllers/auth.controller.ts` para login JWT
+- [x] Criar `routes/auth.routes.ts` e `controllers/auth.controller.ts` para login JWT
 - [x] Criar `routes/machines.routes.ts` e `controllers/machines.controller.ts` para CRUD de máquinas
 - [x] Criar `routes/orders.routes.ts` e `controllers/orders.controller.ts` para reservas e pagamento
-- [ ] Criar `routes/admin.routes.ts` e `controllers/admin.controller.ts` para endpoints operacionais
+- [x] Criar `routes/admin.routes.ts` e `controllers/admin.controller.ts` para endpoints operacionais
 - [x] Implementar validação de payloads usando Zod/AJV antes dos controllers
 - [x] Mapear códigos HTTP conforme `plan.md` e `spec.md`
   - 201 em criação de recursos
@@ -38,8 +38,8 @@
   - 402 em pagamento simulado falho
   - 403 em acesso admin sem permissão
 - [x] Implementar endpoint `POST /machines/:id/commands` para ação `start` / `simulate_complete`
-- [ ] Adicionar middleware de autenticação JWT e role-based access control para rotas admin
-- [ ] Implementar WebSocket/SSE básico para publicar `machine_status_changed`
+- [x] Adicionar middleware de autenticação JWT e role-based access control para rotas admin
+- [x] Implementar WebSocket/SSE básico para publicar `machine_status_changed`
 
 ## Fase 4: Testes Automatizados
 
