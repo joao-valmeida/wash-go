@@ -39,4 +39,75 @@ describe('Orders controller', () => {
     expect(response.status).toBe(400);
     expect(response.body).toHaveProperty('message');
   });
+
+  it('processes payment successfully and transitions a reserved machine to EM_USO', async () => {
+    const machineResponse = await request(app).post('/machines').send({
+      type: 'WASHER',
+      label: 'Payment Test Washer',
+    });
+
+    expect(machineResponse.status).toBe(201);
+    const machineId = machineResponse.body.id;
+
+    const orderResponse = await request(app).post('/orders').send({
+      userId: '11111111-1111-1111-1111-111111111111',
+      machineId,
+      cycleName: 'Eco',
+      cycleDuration: 1800,
+      price: 12.5,
+    });
+
+    expect(orderResponse.status).toBe(201);
+    const orderId = orderResponse.body.id;
+
+    const paymentResponse = await request(app).post(`/orders/${orderId}/pay`).send({
+      method: 'card',
+      simulateOutcome: 'paid',
+    });
+
+    expect(paymentResponse.status).toBe(200);
+    expect(paymentResponse.body).toEqual(
+      expect.objectContaining({ orderId, status: 'CONFIRMADA' }),
+    );
+
+    const commandResponse = await request(app)
+      .post(`/machines/${machineId}/commands`)
+      .send({ action: 'start', orderId });
+
+    expect(commandResponse.status).toBe(200);
+
+    const machineStatusResponse = await request(app).get(`/machines/${machineId}`);
+    expect(machineStatusResponse.status).toBe(200);
+    expect(machineStatusResponse.body.status).toBe('EM_USO');
+  });
+
+  it('returns 402 when payment is failed', async () => {
+    const machineResponse = await request(app).post('/machines').send({
+      type: 'WASHER',
+      label: 'Failed Payment Washer',
+    });
+
+    expect(machineResponse.status).toBe(201);
+    const machineId = machineResponse.body.id;
+
+    const orderResponse = await request(app).post('/orders').send({
+      userId: '11111111-1111-1111-1111-111111111111',
+      machineId,
+      cycleName: 'Eco',
+      cycleDuration: 1800,
+      price: 12.5,
+    });
+
+    expect(orderResponse.status).toBe(201);
+    const orderId = orderResponse.body.id;
+
+    const paymentResponse = await request(app).post(`/orders/${orderId}/pay`).send({
+      method: 'card',
+      simulateOutcome: 'failed',
+    });
+
+    expect(paymentResponse.status).toBe(402);
+    expect(paymentResponse.body).toHaveProperty('code', 402);
+    expect(paymentResponse.body).toHaveProperty('message');
+  });
 });

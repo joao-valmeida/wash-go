@@ -45,12 +45,12 @@
 
 - [x] Configurar Vitest/Jest e adicionar script `npm test`
 - [x] Escrever teste de integração para criar reserva em máquina `DISPONIVEL`
-- [ ] Escrever teste para pagamento simulado e transição `RESERVADA` → `EM_USO`
+- [x] Escrever teste para pagamento simulado e transição `RESERVADA` → `EM_USO`
 - [x] Escrever teste para expiração de reserva e retorno de estado para `DISPONIVEL`
 - [x] Escrever teste para tentativa inválida de `PATCH /machines/:id` definindo `MANUTENCAO` enquanto `EM_USO`
 - [x] Escrever teste de concorrência para garantir que apenas uma reserva consiga reservar a mesma máquina em paralelo
-- [ ] Escrever teste para `POST /orders/:id/pay` com resultado `failed` e status `402`
-- [ ] Escrever teste para endpoint admin `GET /admin/overview` retornando contadores válidos
+- [x] Escrever teste para `POST /orders/:id/pay` com resultado `failed` e status `402`
+- [x] Escrever teste para endpoint admin `GET /admin/overview` retornando contadores válidos
 - [x] Validar que a arquitetura segue `src/routes`, `src/controllers`, `src/services`, `src/prisma`
 
 ---
