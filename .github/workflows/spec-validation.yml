@@ -1,0 +1,40 @@
+name: Spec Validation (SDD)
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  check-spec-changes:
+    name: Check spec.md modifications
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed files
+        id: changed-files
+        uses: tj-actions/changed-files@v45
+        with:
+          files: spec.md
+
+      - name: Comment on PR if spec.md changed
+        if: steps.changed-files.outputs.any_changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr comment $PR_NUMBER --body "A especificação foi modificada. A CI detectou a alteração com sucesso."
+
+      - name: Log if spec.md NOT changed
+        if: steps.changed-files.outputs.any_changed == 'false'
+        run: |
+          echo "spec.md não foi modificado neste Pull Request."
