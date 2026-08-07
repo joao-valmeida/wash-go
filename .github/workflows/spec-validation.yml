@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  check-spec-changes:
-    name: Check spec.md modifications
+  check-sdd-consistency:
+    name: SDD Consistency Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -20,21 +20,46 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Detect changed files
-        id: changed-files
+      - name: Check spec.md
+        id: check_spec
         uses: tj-actions/changed-files@v45
         with:
           files: spec.md
 
-      - name: Comment on PR if spec.md changed
-        if: steps.changed-files.outputs.any_changed == 'true'
+      - name: Check plan.md
+        id: check_plan
+        uses: tj-actions/changed-files@v45
+        with:
+          files: plan.md
+
+      - name: Check tasks.md
+        id: check_tasks
+        uses: tj-actions/changed-files@v45
+        with:
+          files: tasks.md
+
+      - name: Validate SDD Constraints
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          SPEC_CHANGED: ${{ steps.check_spec.outputs.any_changed }}
+          PLAN_CHANGED: ${{ steps.check_plan.outputs.any_changed }}
+          TASKS_CHANGED: ${{ steps.check_tasks.outputs.any_changed }}
         run: |
-          gh pr comment $PR_NUMBER --body "A especificação foi modificada. A CI detectou a alteração com sucesso."
+          if [ "$SPEC_CHANGED" == "true" ]; then
+            if [ "$PLAN_CHANGED" != "true" ]; then
+              echo "❌ ERRO SDD: Você alterou 'spec.md' mas não atualizou 'plan.md'. O plano deve refletir a mudança de especificação."
+              exit 1
+            fi
 
-      - name: Log if spec.md NOT changed
-        if: steps.changed-files.outputs.any_changed == 'false'
-        run: |
-          echo "spec.md não foi modificado neste Pull Request."
+            if [ "$TASKS_CHANGED" != "true" ]; then
+              echo "❌ ERRO SDD: Você alterou 'spec.md' mas não atualizou 'tasks.md'. As tarefas devem refletir a mudança de especificação."
+              exit 1
+            fi
+
+            echo "✅ Consistency check passed."
+            gh pr comment $PR_NUMBER --body "✅ A especificação (spec.md) foi modificada e os artefatos arquiteturais (plan.md e tasks.md) foram atualizados em conformidade. A CI detectou a alteração com sucesso."
+          else
+            echo "spec.md não foi modificado neste Pull Request."
+            exit 0
+          fi
