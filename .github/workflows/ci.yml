@@ -1,0 +1,38 @@
+name: SDD Contract Audit & CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  audit-contract:
+    name: Contrato & Testes (SDD Auditor)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Setup do Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar Contrato Prisma & Setup SQLite
+        run: |
+          npx prisma generate
+          npx prisma db push
+        env:
+          DATABASE_URL: "file:./dev.db"
+
+      - name: Auditoria de Tipagem (Schema Check)
+        run: npx tsc --noEmit
+
+      - name: Validação de Contrato via Testes (Vitest)
+        run: npx vitest run --no-file-parallelism
