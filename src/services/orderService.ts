@@ -1,6 +1,6 @@
 import prisma from '../prisma/client';
 import { ConflictError, NotFoundError } from './errors';
-import { MachineStatus, OrderStatus } from '../domain/enums';
+import { OrderStatus } from '../domain/enums';
 import { reserveMachine } from './machineService';
 import { notifyOrderEvent } from './notificationService';
 
@@ -23,7 +23,7 @@ export async function createOrder(
       cycleName,
       cycleDuration,
       price,
-      status: 'PENDENTE',
+      status: 'PENDING',
       reservedUntil,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -31,7 +31,7 @@ export async function createOrder(
   });
 
   await reserveMachine(machineId, order.id, reservedUntil);
-  notifyOrderEvent(order.id, 'PENDENTE', `Order created and machine ${machineId} reserved until ${reservedUntil.toISOString()}`);
+  notifyOrderEvent(order.id, 'PENDING', `Order created and machine ${machineId} reserved until ${reservedUntil.toISOString()}`);
 
   return order;
 }
@@ -45,18 +45,31 @@ export async function processPayment(orderId: string, succeeded: boolean) {
     throw new NotFoundError(`Order ${orderId} not found`);
   }
 
-  if (order.status !== 'PENDENTE' && order.status !== 'CONFIRMADA') {
+  if (order.status !== 'PENDING' && order.status !== 'CONFIRMED') {
     throw new ConflictError(`Order ${orderId} cannot be paid from status ${order.status}`);
   }
 
-  const nextStatus: OrderStatus = succeeded ? 'CONFIRMADA' : 'FALHA';
+  const nextStatus: OrderStatus = succeeded ? 'CONFIRMED' : 'FAILED';
 
-  await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status: nextStatus,
-      updatedAt: new Date(),
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: nextStatus,
+        updatedAt: new Date(),
+      },
+    });
+
+    if (!succeeded) {
+      await tx.machine.update({
+        where: { id: order.machineId },
+        data: {
+          status: 'AVAILABLE',
+          currentOrderId: null,
+          updatedAt: new Date(),
+        },
+      });
+    }
   });
 
   notifyOrderEvent(orderId, nextStatus, `Payment ${succeeded ? 'approved' : 'failed'} for order ${orderId}`);
@@ -64,7 +77,7 @@ export async function processPayment(orderId: string, succeeded: boolean) {
   return { orderId, status: nextStatus };
 }
 
-export async function startOrder(orderId: string) {
+export async function startOrder(orderId: string, machineId?: string) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
   });
@@ -73,8 +86,12 @@ export async function startOrder(orderId: string) {
     throw new NotFoundError(`Order ${orderId} not found`);
   }
 
-  if (order.status !== 'CONFIRMADA') {
-    throw new ConflictError(`Order ${orderId} must be CONFIRMADA to start`);
+  if (machineId && order.machineId !== machineId) {
+    throw new ConflictError(`Order ${orderId} does not belong to machine ${machineId}`);
+  }
+
+  if (order.status !== 'CONFIRMED') {
+    throw new ConflictError(`Order ${orderId} must be CONFIRMED to start`);
   }
 
   const machine = await prisma.machine.findUnique({
@@ -85,28 +102,30 @@ export async function startOrder(orderId: string) {
     throw new NotFoundError(`Machine ${order.machineId} not found`);
   }
 
-  if (machine.status !== 'RESERVADA') {
-    throw new ConflictError(`Machine ${machine.id} must be RESERVADA to start order ${orderId}`);
+  if (machine.status !== 'RESERVED') {
+    throw new ConflictError(`Machine ${machine.id} must be RESERVED to start order ${orderId}`);
   }
 
-  await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status: 'ATIVA',
-      startedAt: new Date(),
-      updatedAt: new Date(),
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: 'ACTIVE',
+        startedAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+
+    await tx.machine.update({
+      where: { id: machine.id },
+      data: {
+        status: 'IN_USE',
+        updatedAt: new Date(),
+      },
+    });
   });
 
-  await prisma.machine.update({
-    where: { id: machine.id },
-    data: {
-      status: 'EM_USO',
-      updatedAt: new Date(),
-    },
-  });
-
-  notifyOrderEvent(orderId, 'ATIVA', `Order ${orderId} started on machine ${machine.id}`);
+  notifyOrderEvent(orderId, 'ACTIVE', `Order ${orderId} started on machine ${machine.id}`);
 
   return order;
 }
@@ -120,14 +139,14 @@ export async function completeOrder(orderId: string) {
     throw new NotFoundError(`Order ${orderId} not found`);
   }
 
-  if (order.status !== 'ATIVA') {
+  if (order.status !== 'ACTIVE') {
     throw new ConflictError(`Order ${orderId} cannot be completed from status ${order.status}`);
   }
 
   await prisma.order.update({
     where: { id: orderId },
     data: {
-      status: 'CONCLUIDA',
+      status: 'COMPLETED',
       endedAt: new Date(),
       updatedAt: new Date(),
     },
@@ -136,13 +155,13 @@ export async function completeOrder(orderId: string) {
   await prisma.machine.update({
     where: { id: order.machineId },
     data: {
-      status: 'CONCLUIDA',
+      status: 'COMPLETED',
       currentOrderId: null,
       updatedAt: new Date(),
     },
   });
 
-  notifyOrderEvent(orderId, 'CONCLUIDA', `Order ${orderId} completed and machine ${order.machineId} set to CONCLUIDA`);
+  notifyOrderEvent(orderId, 'COMPLETED', `Order ${orderId} completed and machine ${order.machineId} set to COMPLETED`);
 
   return order;
 }
@@ -156,14 +175,14 @@ export async function expireOrder(orderId: string) {
     throw new NotFoundError(`Order ${orderId} not found`);
   }
 
-  if (order.status !== 'PENDENTE' && order.status !== 'CONFIRMADA') {
+  if (order.status !== 'PENDING' && order.status !== 'CONFIRMED') {
     throw new ConflictError(`Order ${orderId} cannot expire from status ${order.status}`);
   }
 
   await prisma.order.update({
     where: { id: orderId },
     data: {
-      status: 'EXPIRADA',
+      status: 'EXPIRED',
       updatedAt: new Date(),
     },
   });
@@ -171,13 +190,13 @@ export async function expireOrder(orderId: string) {
   await prisma.machine.update({
     where: { id: order.machineId },
     data: {
-      status: 'DISPONIVEL',
+      status: 'AVAILABLE',
       currentOrderId: null,
       updatedAt: new Date(),
     },
   });
 
-  notifyOrderEvent(orderId, 'EXPIRADA', `Order ${orderId} expired and machine ${order.machineId} released`);
+  notifyOrderEvent(orderId, 'EXPIRED', `Order ${orderId} expired and machine ${order.machineId} released`);
 
   return order;
 }

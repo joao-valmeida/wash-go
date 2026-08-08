@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import prisma from '../prisma/client';
 import { z } from 'zod';
 import * as machineService from '../services/machineService';
+import * as orderService from '../services/orderService';
 import { MachineStatus, MachineType } from '../domain/enums';
 
 const createMachineSchema = z.object({
@@ -51,7 +52,7 @@ export async function createMachine(req: Request, res: Response, next: NextFunct
         label: payload.label,
         model: payload.model,
         location: payload.location,
-        status: 'DISPONIVEL',
+        status: 'AVAILABLE',
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -115,7 +116,7 @@ export async function deleteMachine(req: Request, res: Response, next: NextFunct
     const activeOrders = await prisma.order.count({
       where: {
         machineId: params.id,
-        status: { in: ['PENDENTE', 'CONFIRMADA', 'ATIVA'] },
+        status: { in: ['PENDING', 'CONFIRMED', 'ACTIVE'] },
       },
     });
 
@@ -143,18 +144,18 @@ export async function executeMachineCommand(req: Request, res: Response, next: N
       if (!payload.orderId) {
         return res.status(400).json({ code: 400, message: 'orderId is required to start the machine' });
       }
-      await machineService.changeMachineStatus(params.id, 'EM_USO');
+      await orderService.startOrder(payload.orderId, params.id);
       return res.status(200).json({ ok: true, message: 'Machine started' });
     }
 
     if (payload.action === 'simulate_complete') {
-      await machineService.changeMachineStatus(params.id, 'CONCLUIDA');
+      await machineService.changeMachineStatus(params.id, 'COMPLETED');
       return res.status(200).json({ ok: true, message: 'Machine completed' });
     }
 
     if (payload.action === 'reset') {
-      await machineService.changeMachineStatus(params.id, 'DISPONIVEL');
-      return res.status(200).json({ ok: true, message: 'Machine reset to DISPONIVEL' });
+      await machineService.changeMachineStatus(params.id, 'AVAILABLE');
+      return res.status(200).json({ ok: true, message: 'Machine reset to AVAILABLE' });
     }
 
     return res.status(400).json({ code: 400, message: 'Invalid action' });

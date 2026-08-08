@@ -16,7 +16,7 @@ describe('Machines controller', () => {
 
     expect(response.status).toBe(201);
     expect(response.body).toHaveProperty('id');
-    expect(response.body.status).toBe('DISPONIVEL');
+    expect(response.body.status).toBe('AVAILABLE');
   });
 
   it('returns 400 for invalid machine payload', async () => {

@@ -24,19 +24,19 @@ jobs:
         id: check_spec
         uses: tj-actions/changed-files@v45
         with:
-          files: spec.md
+          files: docs/spec.md
 
       - name: Check plan.md
         id: check_plan
         uses: tj-actions/changed-files@v45
         with:
-          files: plan.md
+          files: docs/plan.md
 
       - name: Check tasks.md
         id: check_tasks
         uses: tj-actions/changed-files@v45
         with:
-          files: tasks.md
+          files: docs/tasks.md
 
       - name: Validate SDD Constraints
         env:
@@ -48,18 +48,18 @@ jobs:
         run: |
           if [ "$SPEC_CHANGED" == "true" ]; then
             if [ "$PLAN_CHANGED" != "true" ]; then
-              echo "❌ ERRO SDD: Você alterou 'spec.md' mas não atualizou 'plan.md'. O plano deve refletir a mudança de especificação."
+              echo "❌ ERRO SDD: Você alterou 'docs/spec.md' mas não atualizou 'docs/plan.md'. O plano deve refletir a mudança de especificação."
               exit 1
             fi
 
             if [ "$TASKS_CHANGED" != "true" ]; then
-              echo "❌ ERRO SDD: Você alterou 'spec.md' mas não atualizou 'tasks.md'. As tarefas devem refletir a mudança de especificação."
+              echo "❌ ERRO SDD: Você alterou 'docs/spec.md' mas não atualizou 'docs/tasks.md'. As tarefas devem refletir a mudança de especificação."
               exit 1
             fi
 
             echo "✅ Consistency check passed."
-            gh pr comment $PR_NUMBER --body "✅ A especificação (spec.md) foi modificada e os artefatos arquiteturais (plan.md e tasks.md) foram atualizados em conformidade. A CI detectou a alteração com sucesso."
+            gh pr comment $PR_NUMBER --body "✅ A especificação (docs/spec.md) foi modificada e os artefatos arquiteturais (docs/plan.md e docs/tasks.md) foram atualizados em conformidade. A CI detectou a alteração com sucesso."
           else
-            echo "spec.md não foi modificado neste Pull Request."
+            echo "docs/spec.md não foi modificado neste Pull Request."
             exit 0
           fi

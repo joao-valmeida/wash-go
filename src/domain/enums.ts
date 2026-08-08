@@ -6,23 +6,23 @@ export const MachineType = {
 export type MachineType = (typeof MachineType)[keyof typeof MachineType];
 
 export const MachineStatus = {
-  DISPONIVEL: 'DISPONIVEL',
-  RESERVADA: 'RESERVADA',
-  EM_USO: 'EM_USO',
-  CONCLUIDA: 'CONCLUIDA',
-  MANUTENCAO: 'MANUTENCAO',
+  AVAILABLE: 'AVAILABLE',
+  RESERVED: 'RESERVED',
+  IN_USE: 'IN_USE',
+  COMPLETED: 'COMPLETED',
+  MAINTENANCE: 'MAINTENANCE',
 } as const;
 
 export type MachineStatus = (typeof MachineStatus)[keyof typeof MachineStatus];
 
 export const OrderStatus = {
-  PENDENTE: 'PENDENTE',
-  CONFIRMADA: 'CONFIRMADA',
-  ATIVA: 'ATIVA',
-  CONCLUIDA: 'CONCLUIDA',
-  CANCELADA: 'CANCELADA',
-  EXPIRADA: 'EXPIRADA',
-  FALHA: 'FALHA',
+  PENDING: 'PENDING',
+  CONFIRMED: 'CONFIRMED',
+  ACTIVE: 'ACTIVE',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
+  FAILED: 'FAILED',
 } as const;
 
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];

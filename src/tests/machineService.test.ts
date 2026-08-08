@@ -8,16 +8,16 @@ afterAll(async () => {
 
 describe('Machine service', () => {
   it('allows valid state transitions', () => {
-    expect(() => validateMachineTransition('DISPONIVEL', 'RESERVADA')).not.toThrow();
-    expect(() => validateMachineTransition('RESERVADA', 'EM_USO')).not.toThrow();
-    expect(() => validateMachineTransition('EM_USO', 'CONCLUIDA')).not.toThrow();
-    expect(() => validateMachineTransition('CONCLUIDA', 'DISPONIVEL')).not.toThrow();
+    expect(() => validateMachineTransition('AVAILABLE', 'RESERVED')).not.toThrow();
+    expect(() => validateMachineTransition('RESERVED', 'IN_USE')).not.toThrow();
+    expect(() => validateMachineTransition('IN_USE', 'COMPLETED')).not.toThrow();
+    expect(() => validateMachineTransition('COMPLETED', 'AVAILABLE')).not.toThrow();
   });
 
   it('rejects invalid state transitions', () => {
-    expect(() => validateMachineTransition('DISPONIVEL', 'EM_USO')).toThrow();
-    expect(() => validateMachineTransition('EM_USO', 'RESERVADA')).toThrow();
-    expect(() => validateMachineTransition('MANUTENCAO', 'EM_USO')).toThrow();
+    expect(() => validateMachineTransition('AVAILABLE', 'IN_USE')).toThrow();
+    expect(() => validateMachineTransition('IN_USE', 'RESERVED')).toThrow();
+    expect(() => validateMachineTransition('MAINTENANCE', 'IN_USE')).toThrow();
   });
 
   it('reserves a machine and prevents double booking', async () => {
@@ -25,7 +25,7 @@ describe('Machine service', () => {
       data: {
         type: 'WASHER',
         label: 'Test Washer',
-        status: 'DISPONIVEL',
+        status: 'AVAILABLE',
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -38,7 +38,7 @@ describe('Machine service', () => {
         cycleName: 'Regular',
         cycleDuration: 1800,
         price: 10.0,
-        status: 'PENDENTE',
+        status: 'PENDING',
         reservedUntil: new Date(Date.now() + 600000),
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -46,7 +46,7 @@ describe('Machine service', () => {
     });
 
     const reserved = await reserveMachine(machine.id, order.id, order.reservedUntil!);
-    expect(reserved.status).toBe('RESERVADA');
+    expect(reserved.status).toBe('RESERVED');
     expect(reserved.currentOrderId).toBe(order.id);
 
     await expect(reserveMachine(machine.id, 'other-order', new Date(Date.now() + 600000))).rejects.toThrow();
@@ -57,7 +57,7 @@ describe('Machine service', () => {
       data: {
         type: 'DRYER',
         label: 'Test Dryer',
-        status: 'RESERVADA',
+        status: 'RESERVED',
         currentOrderId: 'order-1',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -72,7 +72,7 @@ describe('Machine service', () => {
         cycleName: 'Fast',
         cycleDuration: 1200,
         price: 8.0,
-        status: 'PENDENTE',
+        status: 'PENDING',
         reservedUntil: new Date(Date.now() - 1000),
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -80,10 +80,10 @@ describe('Machine service', () => {
     });
 
     const released = await releaseMachineIfExpired(machine.id);
-    expect(released.status).toBe('DISPONIVEL');
+    expect(released.status).toBe('AVAILABLE');
     expect(released.currentOrderId).toBeNull();
 
     const expiredOrder = await prisma.order.findUnique({ where: { id: 'order-1' } });
-    expect(expiredOrder?.status).toBe('EXPIRADA');
+    expect(expiredOrder?.status).toBe('EXPIRED');
   });
 });

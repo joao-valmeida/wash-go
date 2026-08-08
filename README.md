@@ -1,4 +1,4 @@
-# Wash & Go — Sistema de Lavanderia Automatizada (SDD Case Study)
+# Wash & Go — Automated Laundry System (SDD Case Study)
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
 ![Express](https://img.shields.io/badge/Express.js-404D59?style=for-the-badge)
@@ -6,120 +6,126 @@
 ![SQLite](https://img.shields.io/badge/SQLite-07405E?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
 
-> **Projeto prático demonstrando a aplicação ponta a ponta da metodologia SDD (*Specification-Driven Development* ou *Schema-Driven Development*), onde contratos e especificações formais ditam rigorosamente a implementação, validação e suíte de testes.**
+> **Practical project demonstrating the end-to-end application of the SDD (*Specification-Driven Development* or *Schema-Driven Development*) methodology, where formal contracts and specifications strictly dictate implementation, validation, and testing suites.**
 
 ---
 
-## Sobre o Projeto
+## About the Project
 
-O **Wash & Go** é uma API RESTful robusta desenvolvida para gerenciar o ciclo de vida operacional de uma lavanderia de autoatendimento. O sistema controla máquinas de lavar/secar, reservas simultâneas, pagamentos simulados, controle de acesso administrativo (RBAC) e notificações de alteração de estado em tempo real.
+**Wash & Go** is a robust RESTful API developed to manage the operational lifecycle of a self-service laundromat. The system controls washing/drying machines, simultaneous reservations, simulated payments, administrative access control (RBAC), and real-time state change notifications.
 
 ---
 
-## Arquitetura & Especificação (SDD)
+## Architecture & Specification (SDD)
 
-Em vez de focar apenas no código-fonte, a arquitetura do projeto é estruturada ao redor dos artefatos de especificação. Cada arquivo abaixo representa uma camada da metodologia:
+Instead of focusing solely on the source code, the project's architecture is structured around the specification artifacts. Each file below represents a layer of the methodology:
 
-| Artefato | Propósito na Metodologia SDD |
+| Artifact | Purpose in SDD Methodology |
 | :--- | :--- |
-| [`constitution.md`](./constitution.md) | **Diretrizes e Princípios:** Regras imutáveis de arquitetura, padrões de código, convenções de commits e padrões de testes. |
-| [`plan.md`](./plan.md) | **Planejamento Arquitetural:** Estratégia de implementação, macrofluxos do sistema e desenho técnico da solução. |
-| [`spec.md`](./spec.md) | **Contrato Formal:** Especificação estrita das entidades, schemas Zod, rotas, códigos HTTP de resposta e máquinas de estado. |
-| [`tasks.md`](./tasks.md) | **Matriz de Execução:** Rastreabilidade de progresso dividida em Fases (100% implementada e validada). |
+| [`constitution.md`](./docs/constitution.md) | **Guidelines and Principles:** Immutable architecture rules, coding standards, commit conventions, and testing patterns. |
+| [`plan.md`](./docs/plan.md) | **Architectural Planning:** Implementation strategy, system macro-flows, and technical solution design. |
+| [`spec.md`](./docs/spec.md) | **Formal Contract:** Strict specification of entities, Zod schemas, routes, HTTP response codes, and state machines. |
+| [`tasks.md`](./docs/tasks.md) | **Execution Matrix:** Progress traceability divided into Phases (100% implemented and validated). |
 
 ---
 
-## Tech Stack & Padrões
+## Tech Stack & Standards
 
-* **Linguagem & Runtime:** TypeScript / Node.js
-* **API & Rotas:** Express.js
-* **Banco de Dados & ORM:** SQLite com Prisma ORM
-* **Validação de Contratos:** Zod (Validação estrita na entrada da API, incluindo **UUID RFC 4122**)
-* **Testes Automatizados:** Vitest (Suíte de integração completa)
-* **Segurança:** JSON Web Tokens (JWT) + RBAC Middleware (`ADMIN` / `USER`)
-* **Realtime:** Server-Sent Events (SSE) para stream de eventos `machine_status_changed`
+* **Language & Runtime:** TypeScript / Node.js
+* **API & Routes:** Express.js
+* **Database & ORM:** SQLite with Prisma ORM
+* **Contract Validation:** Zod (Strict validation on API entry, including **UUID RFC 4122**)
+* **Automated Tests:** Vitest (Complete integration suite)
+* **Security:** JSON Web Tokens (JWT) + RBAC Middleware (`ADMIN` / `USER`)
+* **Realtime:** Server-Sent Events (SSE) for `machine_status_changed` event stream
 
 ---
 
-## Máquina de Estados das Máquinas
+## Machines State Machine
 
-A transição de status das máquinas obedece rigorosamente às regras definidas no `spec.md`:
+The machine status transition strictly follows the rules defined in `spec.md`:
 
 ~~~text
-[ DISPONIVEL ] ──(Criar Reserva)──> [ RESERVADA ] ──(Pagamento OK)──> [ EM_USO ]
+[ AVAILABLE ] ──(Create Reservation)──> [ RESERVED ] ──(Payment OK)──> [ IN_USO ]
       ^                                  │                                │
-      │                                  │ (Expiração/Falha)              │ (Ciclo Concluído)
+      │                                  │ (Expiration/Failure)           │ (Cycle Completed)
       └──────────────────────────────────┴────────────────────────────────┘
 ~~~
 
 ---
 
-## Suíte de Testes & Conformidade
+## Testing Suite & Compliance
 
-A aplicação possui cobertura de testes automatizados de integração validando o cumprimento do contrato de ponta a ponta (**12/12 testes aprovados**):
+The application has automated integration test coverage validating full end-to-end contract compliance (**12/12 tests passed**):
 
-*  **HTTP 201 Created:** Criação de reservas em máquinas disponíveis
-*  **HTTP 400 Bad Request:** Bloqueio por validação de contrato e formato UUID incorreto
-*  **HTTP 402 Payment Required:** Simulação de falha no pagamento (`POST /orders/:id/pay`)
-*  **HTTP 403 Forbidden:** Proteção de endpoints administrativos por RBAC (`GET /admin/overview`)
-*  **HTTP 409 Conflict:** Controle de concorrência impedindo reservas simultâneas na mesma máquina
-* **Transições & Expiração:** Validação completa dos ciclos de estado da lavanderia
+*  **HTTP 201 Created:** Creation of reservations on available machines
+*  **HTTP 400 Bad Request:** Blocked by contract validation and incorrect UUID format
+*  **HTTP 402 Payment Required:** Payment failure simulation (`POST /orders/:id/pay`)
+*  **HTTP 403 Forbidden:** Protection of administrative endpoints via RBAC (`GET /admin/overview`)
+*  **HTTP 409 Conflict:** Concurrency control preventing simultaneous reservations on the same machine
+* **Transitions & Expiration:** Full validation of laundromat state cycles
 
 ---
 
-## Como Executar no Ambiente Local (Windows Nativo / Sem Docker)
+## How to Run in Local Environment (Native Windows / No Docker)
 
-### 1. Pré-requisitos
-* **Node.js** (v20+ recomendado)
+### 1. Prerequisites
+* **Node.js** (v20+ recommended)
 * **NPM**
 
-### 2. Instalação e Configuração
+### 2. Installation and Configuration
 ~~~powershell
-# Clone o repositório e acesse a pasta
+# Clone the repository and access the folder
 git clone https://github.com/joao-valmeida/wash-go.git
 cd wash-go
 
-# Instale as dependências
+# Install dependencies
 npm install
 
-# Gere o client do Prisma e execute as migrações do banco SQLite
+# Generate the Prisma client and execute SQLite database migrations
 npx prisma generate
 npx prisma migrate dev
 ~~~
 
-### 3. Executando a Aplicação
+### 3. Running the Application
 ~~~powershell
-# Modo de desenvolvimento com hot-reload
-npm run dev
+# Starts the backend server and frontend simultaneously
+npm run dev:all
 ~~~
 
-### 4. Executando a Suíte de Testes (Vitest)
+### 4. Running the Test Suite (Vitest)
 ~~~powershell
-# Execução completa dos testes de integração
+# Complete execution of integration tests
 npm test
 
-# Ou diretamente no Vitest sem paralelismo de arquivos
+# Or directly in Vitest without file parallelism
 npx vitest run --no-file-parallelism
 ~~~
 
 ---
 
-## Estrutura de Diretórios
+## Directory Structure
 
 ~~~text
 wash-go/
+├── docs/                    # SDD methodology artifacts
+│   ├── constitution.md      # Fundamental SDD guidelines
+│   ├── plan.md              # Architectural strategy
+│   ├── spec.md              # Strict application contract
+│   └── tasks.md             # Delivery tracking
 ├── prisma/
-│   ├── schema.prisma        # Modelagem de dados relacional
-│   └── dev.db               # Banco de dados SQLite local
-├── src/
-│   ├── controllers/         # Implementação de controle REST
-│   ├── middleware/          # Autenticação JWT e validação Zod
-│   ├── routes/              # Definição de endpoints e SSE
-│   ├── services/            # Regras de negócio e transições de estado
-│   └── tests/               # Suíte de testes de integração (Vitest)
-├── constitution.md          # Diretrizes fundamentais SDD
-├── plan.md                  # Estratégia arquitetural
-├── spec.md                  # Contrato estrito da aplicação
-├── tasks.md                 # Controle de entregas (100% concluído)
+│   ├── schema.prisma        # Relational data modeling
+│   ├── seed.ts              # Database population script
+│   └── dev.db               # Local SQLite database
+├── src/                     # API Backend
+│   ├── controllers/         # REST control implementation
+│   ├── middleware/          # JWT authentication and Zod validation
+│   ├── routes/              # Endpoints and SSE definition
+│   ├── services/            # Business rules and state transitions
+│   └── tests/               # Integration testing suite (Vitest)
+├── web/                     # Frontend (React + Vite)
+│   ├── src/                 # Components and views
+│   ├── index.html           # Vite root file
+│   └── vite.config.ts       # Frontend proxy and configs
 └── package.json
 ~~~

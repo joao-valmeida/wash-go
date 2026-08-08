@@ -81,19 +81,19 @@ export async function cancelOrder(req: Request, res: Response, next: NextFunctio
       return res.status(404).json({ code: 404, message: 'Order not found' });
     }
 
-    if (order.status === 'ATIVA') {
+    if (order.status === 'ACTIVE') {
       return res.status(409).json({ code: 409, message: 'Cannot cancel an active order' });
     }
 
     const updated = await prisma.order.update({
       where: { id: params.id },
-      data: { status: 'CANCELADA', updatedAt: new Date() },
+      data: { status: 'CANCELLED', updatedAt: new Date() },
     });
 
     await prisma.machine.update({
       where: { id: updated.machineId },
       data: {
-        status: 'DISPONIVEL',
+        status: 'AVAILABLE',
         currentOrderId: null,
         updatedAt: new Date(),
       },

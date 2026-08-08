@@ -5,11 +5,11 @@ import { notifyMachineTransition } from './notificationService';
 import { emitMachineStatusChanged } from './eventEmitter';
 
 const machineTransitions: Record<MachineStatus, MachineStatus[]> = {
-  DISPONIVEL: ['RESERVADA', 'MANUTENCAO'],
-  RESERVADA: ['EM_USO', 'DISPONIVEL', 'MANUTENCAO'],
-  EM_USO: ['CONCLUIDA', 'MANUTENCAO'],
-  CONCLUIDA: ['DISPONIVEL', 'MANUTENCAO'],
-  MANUTENCAO: ['DISPONIVEL'],
+  AVAILABLE: ['RESERVED', 'MAINTENANCE'],
+  RESERVED: ['IN_USE', 'AVAILABLE', 'MAINTENANCE'],
+  IN_USE: ['COMPLETED'],
+  COMPLETED: ['AVAILABLE'],
+  MAINTENANCE: ['AVAILABLE'],
 };
 
 export async function getMachineById(machineId: string) {
@@ -39,8 +39,12 @@ export function validateMachineTransition(
     );
   }
 
-  if (currentStatus === 'MANUTENCAO' && nextStatus !== 'DISPONIVEL') {
-    throw new ConflictError('Machine in MANUTENCAO can only transition to DISPONIVEL');
+  if (currentStatus === 'IN_USE' && nextStatus === 'MAINTENANCE') {
+    throw new ConflictError('Cannot set MAINTENANCE while machine is IN_USE');
+  }
+
+  if (currentStatus === 'MAINTENANCE' && nextStatus !== 'AVAILABLE') {
+    throw new ConflictError('Machine in MAINTENANCE can only transition to AVAILABLE');
   }
 }
 
@@ -56,6 +60,7 @@ export async function changeMachineStatus(
     where: { id: machineId },
     data: {
       status: nextStatus,
+      currentOrderId: nextStatus === 'AVAILABLE' || nextStatus === 'COMPLETED' ? null : machine.currentOrderId,
       updatedAt: new Date(),
     },
   });
@@ -78,37 +83,94 @@ export async function reserveMachine(
 ) {
   const machine = await getMachineById(machineId);
 
-  if (machine.status !== 'DISPONIVEL' && machine.status !== 'RESERVADA') {
+  if (machine.status !== 'AVAILABLE' && machine.status !== 'RESERVED') {
     throw new ConflictError(
       `Machine ${machineId} cannot be reserved from status ${machine.status}`,
     );
   }
 
-  if (machine.status === 'RESERVADA' && machine.currentOrderId !== orderId) {
+  if (machine.status === 'RESERVED' && machine.currentOrderId !== orderId) {
     throw new ConflictError(`Machine ${machineId} is already reserved by another order`);
   }
 
   const result = await prisma.machine.updateMany({
     where: {
       id: machineId,
-      status: 'DISPONIVEL',
+      status: 'AVAILABLE',
     },
     data: {
-      status: 'RESERVADA',
+      status: 'RESERVED',
       currentOrderId: orderId,
       updatedAt: new Date(),
     },
   });
 
-  if (result.count === 0 && machine.status === 'DISPONIVEL') {
+  if (result.count === 0 && machine.status === 'AVAILABLE') {
     throw new ConflictError(`Machine ${machineId} could not be reserved due to concurrent update`);
   }
 
-  notifyMachineTransition(machineId, machine.status as MachineStatus, 'RESERVADA');
+  notifyMachineTransition(machineId, machine.status as MachineStatus, 'RESERVED');
   emitMachineStatusChanged({
     machineId,
     fromStatus: machine.status as MachineStatus,
-    toStatus: 'RESERVADA',
+    toStatus: 'RESERVED',
+    timestamp: new Date().toISOString(),
+  });
+
+  return getMachineById(machineId);
+}
+
+export async function startMachineForOrder(machineId: string, orderId: string) {
+  const machine = await getMachineById(machineId);
+
+  if (machine.status !== 'RESERVED') {
+    throw new ConflictError(`Machine ${machineId} must be RESERVED to start order ${orderId}`);
+  }
+
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+  });
+
+  if (!order) {
+    throw new NotFoundError(`Order ${orderId} not found`);
+  }
+
+  if (order.machineId !== machineId) {
+    throw new ConflictError(`Order ${orderId} does not belong to machine ${machineId}`);
+  }
+
+  if (order.status !== 'CONFIRMED') {
+    throw new ConflictError(`Order ${orderId} must be CONFIRMED to start`);
+  }
+
+  if (machine.currentOrderId !== order.id) {
+    throw new ConflictError(`Machine ${machineId} is not linked to order ${orderId}`);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: 'ACTIVE',
+        startedAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+
+    await tx.machine.update({
+      where: { id: machineId },
+      data: {
+        status: 'IN_USE',
+        updatedAt: new Date(),
+      },
+    });
+  });
+
+  notifyMachineTransition(machineId, 'RESERVED', 'IN_USE');
+  emitMachineStatusChanged({
+    machineId,
+    fromStatus: 'RESERVED',
+    toStatus: 'IN_USE',
     timestamp: new Date().toISOString(),
   });
 
@@ -118,7 +180,7 @@ export async function reserveMachine(
 export async function releaseMachineIfExpired(machineId: string) {
   const machine = await getMachineById(machineId);
 
-  if (machine.status !== 'RESERVADA' || !machine.currentOrderId) {
+  if (machine.status !== 'RESERVED' || !machine.currentOrderId) {
     return machine;
   }
 
@@ -133,23 +195,23 @@ export async function releaseMachineIfExpired(machineId: string) {
   if (order.reservedUntil && order.reservedUntil < new Date()) {
     await prisma.order.update({
       where: { id: order.id },
-      data: { status: 'EXPIRADA', updatedAt: new Date() },
+      data: { status: 'EXPIRED', updatedAt: new Date() },
     });
 
     const updatedMachine = await prisma.machine.update({
       where: { id: machineId },
       data: {
-        status: 'DISPONIVEL',
+        status: 'AVAILABLE',
         currentOrderId: null,
         updatedAt: new Date(),
       },
     });
 
-    notifyMachineTransition(machineId, 'RESERVADA', 'DISPONIVEL');
+    notifyMachineTransition(machineId, 'RESERVED', 'AVAILABLE');
     emitMachineStatusChanged({
       machineId,
-      fromStatus: 'RESERVADA',
-      toStatus: 'DISPONIVEL',
+      fromStatus: 'RESERVED',
+      toStatus: 'AVAILABLE',
       timestamp: new Date().toISOString(),
     });
 

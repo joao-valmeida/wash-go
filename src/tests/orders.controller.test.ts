@@ -13,7 +13,7 @@ describe('Orders controller', () => {
       data: {
         type: 'WASHER',
         label: 'Integration Washer',
-        status: 'DISPONIVEL',
+        status: 'AVAILABLE',
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -31,7 +31,7 @@ describe('Orders controller', () => {
 
     expect(response.status).toBe(201);
     expect(response.body).toHaveProperty('id');
-    expect(response.body.status).toBe('PENDENTE');
+    expect(response.body.status).toBe('PENDING');
   });
 
   it('returns 400 for invalid order payload', async () => {
@@ -40,7 +40,7 @@ describe('Orders controller', () => {
     expect(response.body).toHaveProperty('message');
   });
 
-  it('processes payment successfully and transitions a reserved machine to EM_USO', async () => {
+  it('processes payment successfully and transitions a reserved machine to IN_USE', async () => {
     const machineResponse = await request(app).post('/machines').send({
       type: 'WASHER',
       label: 'Payment Test Washer',
@@ -67,7 +67,7 @@ describe('Orders controller', () => {
 
     expect(paymentResponse.status).toBe(200);
     expect(paymentResponse.body).toEqual(
-      expect.objectContaining({ orderId, status: 'CONFIRMADA' }),
+      expect.objectContaining({ orderId, status: 'CONFIRMED' }),
     );
 
     const commandResponse = await request(app)
@@ -78,7 +78,7 @@ describe('Orders controller', () => {
 
     const machineStatusResponse = await request(app).get(`/machines/${machineId}`);
     expect(machineStatusResponse.status).toBe(200);
-    expect(machineStatusResponse.body.status).toBe('EM_USO');
+    expect(machineStatusResponse.body.status).toBe('IN_USE');
   });
 
   it('returns 402 when payment is failed', async () => {

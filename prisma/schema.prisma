@@ -13,7 +13,7 @@ model Machine {
   label          String
   model          String?
   location       String?
-  status         String   @default("DISPONIVEL")
+  status         String   @default("AVAILABLE")
   currentOrderId String?
   lastSeenAt     DateTime?
   notes          String?
@@ -31,7 +31,7 @@ model Order {
   cycleName     String
   cycleDuration Int      // seconds
   price         Float
-  status        String   @default("PENDENTE")
+  status        String   @default("PENDING")
   reservedUntil DateTime?
   startedAt     DateTime?
   endedAt       DateTime?
